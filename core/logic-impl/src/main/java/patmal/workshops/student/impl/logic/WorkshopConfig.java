@@ -4,6 +4,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.PropertySource;
 
 /**
  * The Spring configuration of the workshop system: a container started from this class holds
@@ -22,11 +23,15 @@ import org.springframework.context.annotation.Configuration;
  * The package is given through {@code basePackageClasses} rather than as a string, so a rename
  * of the package is caught by the compiler.
  * <p>
+ * The settings of the system (the team size and the number of students per instructor) are read
+ * from {@code application.properties} on the class path, and injected with {@code @Value}.
+ * <p>
  * {@code proxyBeanMethods = false}: this class declares no {@code @Bean} methods, so Spring does
  * not need to generate a proxy subclass for it.
  */
 @Configuration(proxyBeanMethods = false)
 @ComponentScan(basePackageClasses = WorkshopConfig.class)
+@PropertySource("classpath:application.properties")
 public class WorkshopConfig {
 
     private static final Logger LOGGER = LogManager.getLogger(WorkshopConfig.class);

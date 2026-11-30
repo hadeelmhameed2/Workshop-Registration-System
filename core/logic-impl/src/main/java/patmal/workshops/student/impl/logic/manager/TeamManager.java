@@ -1,9 +1,12 @@
 package patmal.workshops.student.impl.logic.manager;
 
+import jakarta.annotation.PostConstruct;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
@@ -21,9 +24,18 @@ import static patmal.workshops.student.impl.logic.manager.Validation.rejected;
 import static patmal.workshops.student.impl.logic.manager.Validation.requireNonNull;
 
 /**
- * The rules for teams: creating them (registered workshop, existing and distinct members, a
- * student in one team only), finding them, and the queries that go through the teams
- * (the students of a workshop, the students of an instructor).
+ * The rules for teams: creating them (registered workshop that has an instructor, existing and
+ * distinct members, a student in one team only, the team size and the students-per-instructor
+ * limits), finding them, and the queries that go through the teams (the students of a workshop,
+ * the students of an instructor).
+ * <p>
+ * The limits are settings, read from {@code application.properties}:
+ * <ul>
+ *   <li>{@code team.min-students} / {@code team.max-students}: the number of members of a team</li>
+ *   <li>{@code instructor.max-students}: the number of students an instructor may have, counted
+ *       over all the teams of all the instructor's workshops</li>
+ * </ul>
+ * They are checked once when the bean is created (see {@link #checkSettings()}).
  * <p>
  * Keeps no data: everything is read from and saved to the {@link WorkshopRepository}.
  */
@@ -35,15 +47,65 @@ public class TeamManager {
     private final WorkshopRepository repository;
     private final WorkshopManager workshopManager;
 
+    private final int minTeamSize;
+    private final int maxTeamSize;
+    private final int maxStudentsPerInstructor;
+
     /**
-     * @param repository      where the teams (and their students) are stored
-     * @param workshopManager resolves the workshop of a new team
+     * @param repository               where the teams (and their students) are stored
+     * @param workshopManager          resolves the workshop of a new team
+     * @param minTeamSize              the fewest members a team may have ({@code team.min-students})
+     * @param maxTeamSize              the most members a team may have ({@code team.max-students})
+     * @param maxStudentsPerInstructor the most students an instructor may have, over all the
+     *                                 instructor's workshops ({@code instructor.max-students})
      */
     @Autowired
-    public TeamManager(WorkshopRepository repository, WorkshopManager workshopManager) {
+    public TeamManager(WorkshopRepository repository, WorkshopManager workshopManager,
+                       @Value("${team.min-students:1}") int minTeamSize,
+                       @Value("${team.max-students:3}") int maxTeamSize,
+                       @Value("${instructor.max-students:5}") int maxStudentsPerInstructor) {
         this.repository = repository;
         this.workshopManager = workshopManager;
-        LOGGER.info("Bean created: TeamManager");
+        this.minTeamSize = minTeamSize;
+        this.maxTeamSize = maxTeamSize;
+        this.maxStudentsPerInstructor = maxStudentsPerInstructor;
+        LOGGER.info("Bean created: TeamManager (team.min-students={}, team.max-students={}, instructor.max-students={})",
+                minTeamSize, maxTeamSize, maxStudentsPerInstructor);
+    }
+
+    /**
+     * Checks that the settings make sense, once the bean is created. A wrong setting throws, so the
+     * container fails to start instead of running with rules that can never be satisfied.
+     *
+     * @throws IllegalStateException if team.min-students is less than 1, team.max-students is less
+     *                               than team.min-students, instructor.max-students is less than 1,
+     *                               or instructor.max-students is less than team.min-students (then
+     *                               not even the smallest team could ever be created)
+     */
+    @PostConstruct
+    void checkSettings() {
+        if (minTeamSize < 1) {
+            throw invalidSettings("team.min-students must be at least 1, but is " + minTeamSize);
+        }
+        if (maxTeamSize < minTeamSize) {
+            throw invalidSettings("team.max-students (" + maxTeamSize
+                    + ") must not be less than team.min-students (" + minTeamSize + ")");
+        }
+        if (maxStudentsPerInstructor < 1) {
+            throw invalidSettings("instructor.max-students must be at least 1, but is " + maxStudentsPerInstructor);
+        }
+        if (maxStudentsPerInstructor < minTeamSize) {
+            throw invalidSettings("instructor.max-students (" + maxStudentsPerInstructor
+                    + ") must not be less than team.min-students (" + minTeamSize
+                    + "), or no team could ever be created");
+        }
+    }
+
+    /** Logs wrong settings at ERROR level and returns the exception that reports them, for the caller to throw. */
+    private static IllegalStateException invalidSettings(String problem) {
+        String message = "Invalid settings in application.properties: " + problem;
+        LOGGER.error(message);
+        return new IllegalStateException(message);
     }
 
     /**
@@ -76,10 +138,14 @@ public class TeamManager {
      * @return the created team
      * @throws NullPointerException     if name, workshop or memberIds is null
      * @throws IllegalArgumentException if:
-     *         - Any student ID in memberIds doesn't exist (a null ID included)
-     *         - memberIds contains duplicate IDs
-     *         - Any student in memberIds is already in a team
      *         - The workshop is not registered in this system
+     *         - The workshop has no instructor
+     *         - memberIds has fewer members than team.min-students or more than team.max-students
+     *         - memberIds contains duplicate IDs
+     *         - Any student ID in memberIds doesn't exist (a null ID included)
+     *         - Any student in memberIds is already in a team
+     *         - The instructor of the workshop would get more than instructor.max-students
+     *           students, counted over all the instructor's workshops
      */
     public Team createTeam(String name, Workshop workshop, List<String> memberIds) {
         requireNonNull(LOGGER, name, "Team name cannot be null");
@@ -88,6 +154,24 @@ public class TeamManager {
         // Validation phase - check all conditions BEFORE modifying any state
 
         WorkshopImpl registeredWorkshop = workshopManager.requireRegistered(workshop);
+
+        // A team can only register to a workshop that has an instructor (a fixed rule)
+        Instructor instructor = registeredWorkshop.getInstructor();
+        if (instructor == null) {
+            throw rejected(LOGGER, "Workshop " + registeredWorkshop.getId()
+                    + " has no instructor: a team can only register to a workshop that has one");
+        }
+
+        // Team size, from the settings
+        int teamSize = memberIds.size();
+        if (teamSize < minTeamSize) {
+            throw rejected(LOGGER, "A team needs at least " + minTeamSize + " students (team.min-students), but "
+                    + teamSize + " were given");
+        }
+        if (teamSize > maxTeamSize) {
+            throw rejected(LOGGER, "A team can have at most " + maxTeamSize + " students (team.max-students), but "
+                    + teamSize + " were given: " + memberIds);
+        }
 
         // Check for duplicate member IDs
         if (memberIds.size() != memberIds.stream().distinct().count()) {
@@ -106,6 +190,15 @@ public class TeamManager {
                 throw rejected(LOGGER, "Student with ID '" + memberId + "' is already in a team");
             }
             teamMembers.add(student);
+        }
+
+        // Students per instructor, from the settings: over ALL the instructor's workshops.
+        // The members are distinct and free (checked above), so none of them is counted already.
+        int currentStudents = getStudentsOfInstructor(instructor.getId()).size();
+        if (currentStudents + teamSize > maxStudentsPerInstructor) {
+            throw rejected(LOGGER, "Instructor '" + instructor.getId() + "' can have at most "
+                    + maxStudentsPerInstructor + " students (instructor.max-students): has " + currentStudents
+                    + ", and the team would add " + teamSize);
         }
 
         // All validation passed - only now an id is used up and the state is changed

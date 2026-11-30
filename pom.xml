@@ -120,6 +120,17 @@
                 <groupId>commons-validator</groupId>
                 <artifactId>commons-validator</artifactId>
                 <version>${commons-validator.version}</version>
+                <exclusions>
+                    <!--
+                        commons-validator brings commons-logging, but spring-jcl (from spring-core) already
+                        provides the same org.apache.commons.logging API. With both on the class path
+                        Spring prints a warning, and the uber jar would hold the same classes twice.
+                    -->
+                    <exclusion>
+                        <groupId>commons-logging</groupId>
+                        <artifactId>commons-logging</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
 
             <!-- JSON export -->

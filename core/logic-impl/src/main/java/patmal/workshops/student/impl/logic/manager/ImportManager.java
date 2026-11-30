@@ -1,4 +1,4 @@
-package patmal.workshops.student.impl.logic;
+package patmal.workshops.student.impl.logic.manager;
 
 import org.apache.commons.csv.CSVException;
 import org.apache.commons.csv.CSVFormat;
@@ -6,7 +6,8 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import patmal.workshops.api.logic.WorkshopSystem;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Student;
 
 import java.io.File;
@@ -26,16 +27,19 @@ import java.util.List;
  * <p>
  * The first line must be the header {@code id,name,email}; every other line is one student.
  * Empty lines, and lines that hold only spaces or tabs, are ignored, and values may be quoted.
- * Each line is registered through {@link WorkshopSystem#createStudent}, so exactly the same
+ * Each line is registered through {@link StudentManager#createStudent}, so exactly the same
  * rules apply as for a direct call. The lines are processed in file order and the import stops
  * at the first rejected line: the students of the lines before it stay registered.
  * <p>
  * The file is decoded strictly: bytes that are not valid UTF-8 make the file unreadable
  * instead of being silently replaced.
+ * <p>
+ * Keeps no data: the students are stored by the {@link StudentManager}.
  */
-final class StudentCsvImporter {
+@Component
+public class ImportManager {
 
-    private static final Logger LOGGER = LogManager.getLogger(StudentCsvImporter.class);
+    private static final Logger LOGGER = LogManager.getLogger(ImportManager.class);
 
     private static final List<String> HEADER = List.of("id", "name", "email");
 
@@ -45,21 +49,29 @@ final class StudentCsvImporter {
     /** Comma separated, values optionally quoted with ", empty lines ignored (RFC 4180). */
     private static final CSVFormat FORMAT = CSVFormat.DEFAULT;
 
-    private final WorkshopSystem system;
+    private final StudentManager studentManager;
 
-    StudentCsvImporter(WorkshopSystem system) {
-        this.system = system;
+    /**
+     * @param studentManager registers each line, with the same rules as a direct call
+     */
+    @Autowired
+    public ImportManager(StudentManager studentManager) {
+        this.studentManager = studentManager;
+        LOGGER.info("Bean created: ImportManager");
     }
 
     /**
      * Registers the students of the file.
      *
+     * @param source the CSV file to read
      * @return the students registered by this import, in file order
+     * @throws NullPointerException     if source is null
      * @throws IllegalArgumentException if the header is missing or wrong, or at the first rejected line
      * @throws UncheckedIOException     if the file cannot be read: missing, a folder, an invalid path,
      *                                  or content that is not valid UTF-8
      */
-    List<Student> importStudents(File source) {
+    public List<Student> importStudents(File source) {
+        Validation.requireNonNull(LOGGER, source, "Source file cannot be null");
         Path path = pathOf(source);
         List<Student> imported = new ArrayList<>();
         // Files.newBufferedReader decodes strictly: invalid UTF-8 throws a MalformedInputException,
@@ -141,7 +153,7 @@ final class StudentCsvImporter {
                     + " values instead of " + HEADER.size() + " (" + String.join(",", HEADER) + ")", null);
         }
         try {
-            return system.createStudent(line.get(0), line.get(1), line.get(2));
+            return studentManager.createStudent(line.get(0), line.get(1), line.get(2));
         } catch (IllegalArgumentException e) {
             throw rejected(source, importedSoFar, "line " + lineNumber + " was rejected: " + e.getMessage(), e);
         }

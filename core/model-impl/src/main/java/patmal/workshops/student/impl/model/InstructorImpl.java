@@ -54,7 +54,7 @@ public class InstructorImpl implements Instructor {
     
     /**
      * Adds a workshop to this instructor's list.
-     * Used internally by WorkshopSystemImpl.
+     * Used internally by the managers of the logic layer.
      *
      * @param workshop the workshop to add
      */
@@ -66,7 +66,7 @@ public class InstructorImpl implements Instructor {
 
     /**
      * Removes a workshop from this instructor's list.
-     * Used internally by WorkshopSystemImpl when a workshop moves to another instructor.
+     * Used internally by the managers of the logic layer when a workshop moves to another instructor.
      *
      * @param workshop the workshop to remove
      */

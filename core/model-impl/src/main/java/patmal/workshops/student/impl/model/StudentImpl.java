@@ -72,7 +72,7 @@ public class StudentImpl implements Student {
     
     /**
      * Sets the team for this student.
-     * Used internally by WorkshopSystemImpl.
+     * Used internally by the managers of the logic layer.
      *
      * @param team the team to assign to this student, or null for a free student
      */

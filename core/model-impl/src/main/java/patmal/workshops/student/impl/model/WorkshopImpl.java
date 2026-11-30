@@ -52,7 +52,7 @@ public class WorkshopImpl implements Workshop {
     
     /**
      * Sets the instructor for this workshop.
-     * Used internally by WorkshopSystemImpl.
+     * Used internally by the managers of the logic layer.
      *
      * @param instructor the instructor to assign to this workshop
      */

@@ -1,5 +1,7 @@
 package patmal.workshops.student.impl.logic.repository;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.springframework.stereotype.Repository;
 import patmal.workshops.student.impl.model.InstructorImpl;
 import patmal.workshops.student.impl.model.StudentImpl;
@@ -21,13 +23,15 @@ import java.util.Optional;
  * The objects themselves are stored, not copies, so a change made through a setter on a found
  * object is visible immediately; saving it again simply stores the same object.
  * <p>
- * Ids are numbered exactly as {@code WorkshopSystemImpl} numbers them: workshops and teams each
- * start at 1 and go up by one for every id handed out.
+ * Ids are numbered as in EX2: workshops and teams each start at 1 and go up by one for every
+ * id handed out.
  * <p>
  * Not thread-safe, like the rest of the system.
  */
 @Repository
 public class InMemoryWorkshopRepository implements WorkshopRepository {
+
+    private static final Logger LOGGER = LogManager.getLogger(InMemoryWorkshopRepository.class);
 
     private final Map<String, InstructorImpl> instructors = new LinkedHashMap<>();
     private final Map<String, StudentImpl> students = new LinkedHashMap<>();
@@ -36,6 +40,11 @@ public class InMemoryWorkshopRepository implements WorkshopRepository {
 
     private int workshopIdCounter = 1;
     private int teamIdCounter = 1;
+
+    /** Creates an empty store: no objects, and both id counters at 1. */
+    public InMemoryWorkshopRepository() {
+        LOGGER.info("Bean created: InMemoryWorkshopRepository");
+    }
 
     // ---------------------------------------------------------------- instructors
 

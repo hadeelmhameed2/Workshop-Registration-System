@@ -1,15 +1,17 @@
-package patmal.workshops.student.impl.logic;
+package patmal.workshops.student.impl.logic.manager;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import patmal.workshops.api.logic.WorkshopSystem;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Person;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.logic.repository.WorkshopRepository;
 
 import java.io.File;
 import java.io.IOException;
@@ -25,7 +27,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Writes the data of a {@link WorkshopSystem} to JSON files, with Jackson.
+ * Writes the data of the system to JSON files, with Jackson. The data is read from the
+ * {@link WorkshopRepository}; this manager keeps none of its own.
  * <p>
  * The model is a graph with cycles (a student knows its team and a team knows its students),
  * so it is never given to Jackson directly. Each export first copies the data it needs into the
@@ -33,29 +36,40 @@ import java.util.Map;
  * those records. A record type only has the fields of its own level, so no object in the file
  * can point back to one of its ancestors.
  * <p>
- * An export only reads the system, so it never changes it.
+ * An export only reads the data, so it never changes it.
  */
-final class JsonExporter {
+@Component
+public class ExportManager {
 
-    private static final Logger LOGGER = LogManager.getLogger(JsonExporter.class);
+    private static final Logger LOGGER = LogManager.getLogger(ExportManager.class);
 
     /** Thread-safe and costly to create, so one writer is shared. Pretty-printed to keep the files readable. */
     private static final ObjectWriter WRITER = new ObjectMapper().writerWithDefaultPrettyPrinter();
 
-    private final WorkshopSystem system;
+    private final WorkshopRepository repository;
 
-    JsonExporter(WorkshopSystem system) {
-        this.system = system;
+    /**
+     * @param repository where the exported data is read from
+     */
+    @Autowired
+    public ExportManager(WorkshopRepository repository) {
+        this.repository = repository;
+        LOGGER.info("Bean created: ExportManager");
     }
 
     /**
-     * Writes every instructor, with its workshops, each workshop with its teams,
-     * and each team with the details of its students.
+     * Exports the instructors as a JSON array, in creation order: each instructor with its
+     * workshops, each workshop with its teams, and each team with the details of its students.
+     *
+     * @param target the file to write (overwritten if it exists; its folder must exist)
+     * @throws NullPointerException if target is null
+     * @throws UncheckedIOException if the file cannot be written
      */
-    void exportInstructors(File target) {
+    public void exportInstructors(File target) {
+        Validation.requireNonNull(LOGGER, target, "Target file cannot be null");
         Map<Integer, List<Team>> teamsByWorkshop = teamsByWorkshopId();
         List<InstructorJson> instructors = new ArrayList<>();
-        for (Instructor instructor : system.getInstructors()) {
+        for (Instructor instructor : repository.findAllInstructors()) {
             List<InstructorWorkshopJson> workshops = new ArrayList<>();
             for (Workshop workshop : instructor.getWorkshops()) {
                 List<WorkshopTeamJson> teams = new ArrayList<>();
@@ -72,13 +86,19 @@ final class JsonExporter {
     }
 
     /**
-     * Writes every student, free or not, with its team (and the ids of all the team's students),
-     * the team's workshop and the workshop's instructor. A free student has a null team.
+     * Exports the students as a JSON array, in creation order: each student, free or not, with
+     * its team (and the ids of all the team's students), the team's workshop and the workshop's
+     * instructor. A free student has a null team.
+     *
+     * @param target the file to write (overwritten if it exists; its folder must exist)
+     * @throws NullPointerException if target is null
+     * @throws UncheckedIOException if the file cannot be written
      */
-    void exportStudents(File target) {
+    public void exportStudents(File target) {
+        Validation.requireNonNull(LOGGER, target, "Target file cannot be null");
         Map<String, Team> teamsByStudent = teamsByStudentId();
         List<StudentJson> students = new ArrayList<>();
-        for (Student student : system.getStudents()) {
+        for (Student student : repository.findAllStudents()) {
             Team team = teamsByStudent.get(student.getId());
             StudentTeamJson teamJson = null;
             if (team != null) {
@@ -94,11 +114,17 @@ final class JsonExporter {
     }
 
     /**
-     * Writes every team, with the details of its students, its workshop and the workshop's instructor.
+     * Exports the teams as a JSON array, in creation order: each team with the details of its
+     * students, its workshop and the workshop's instructor.
+     *
+     * @param target the file to write (overwritten if it exists; its folder must exist)
+     * @throws NullPointerException if target is null
+     * @throws UncheckedIOException if the file cannot be written
      */
-    void exportTeams(File target) {
+    public void exportTeams(File target) {
+        Validation.requireNonNull(LOGGER, target, "Target file cannot be null");
         List<TeamJson> teams = new ArrayList<>();
-        for (Team team : system.getTeams()) {
+        for (Team team : repository.findAllTeams()) {
             teams.add(new TeamJson(team.getId(), team.getName(), detailsOf(team.getStudents()), workshopOf(team)));
         }
         write(target, teams, "teams");
@@ -143,7 +169,7 @@ final class JsonExporter {
     /** The teams of each workshop, in creation order (a workshop has no getter for its teams). */
     private Map<Integer, List<Team>> teamsByWorkshopId() {
         Map<Integer, List<Team>> teamsByWorkshop = new HashMap<>();
-        for (Team team : system.getTeams()) {
+        for (Team team : repository.findAllTeams()) {
             teamsByWorkshop.computeIfAbsent(team.getWorkshop().getId(), id -> new ArrayList<>()).add(team);
         }
         return teamsByWorkshop;
@@ -152,7 +178,7 @@ final class JsonExporter {
     /** The team of each student that is in a team (a student has no getter for its team). */
     private Map<String, Team> teamsByStudentId() {
         Map<String, Team> teamsByStudent = new HashMap<>();
-        for (Team team : system.getTeams()) {
+        for (Team team : repository.findAllTeams()) {
             for (Student student : team.getStudents()) {
                 teamsByStudent.put(student.getId(), team);
             }

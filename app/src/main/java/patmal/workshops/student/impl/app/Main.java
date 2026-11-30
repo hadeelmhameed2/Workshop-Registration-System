@@ -2,11 +2,12 @@ package patmal.workshops.student.impl.app;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Workshop;
-import patmal.workshops.student.impl.logic.WorkshopSystemImpl;
+import patmal.workshops.student.impl.logic.WorkshopConfig;
 
 import java.io.File;
 import java.io.IOException;
@@ -26,6 +27,9 @@ import java.util.List;
  * The students are imported from the CSV file given as argument or, without an argument, from the
  * students.csv bundled in the application. The files instructors.json, students.json and
  * teams.json are written to the current folder.
+ * <p>
+ * The system is a Spring bean: Main starts a Spring container from {@link WorkshopConfig}, takes
+ * the WorkshopSystem bean from it, and closes the container at the end of the run.
  */
 public class Main {
 
@@ -49,7 +53,17 @@ public class Main {
         if (args.length > 1) {
             throw new IllegalArgumentException("Usage: java -jar workshop-cli.jar [students.csv]");
         }
-        WorkshopSystem system = new WorkshopSystemImpl();
+        // The container creates all the beans; closing it (at the end of the try) destroys them
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(WorkshopConfig.class)) {
+            WorkshopSystem system = context.getBean(WorkshopSystem.class);
+            runDemo(system, args);
+        }
+    }
+
+    /**
+     * Fills the system with the demo data, imports the students and writes the three JSON files.
+     */
+    private static void runDemo(WorkshopSystem system, String[] args) {
 
         // Instructors and workshops: Dana teaches two workshops, Yossi one (which gets no team)
         Instructor dana = system.createInstructor("i1", "Dana Levi", "dana.levi@univ.edu");

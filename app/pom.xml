@@ -36,6 +36,11 @@
             <groupId>org.apache.logging.log4j</groupId>
             <artifactId>log4j-api</artifactId>
         </dependency>
+        <!-- Main starts the Spring container itself (AnnotationConfigApplicationContext); version from the Spring BOM -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+        </dependency>
 
         <!--
             The tester is needed by the build (verify phase, see exec-maven-plugin below) but not by

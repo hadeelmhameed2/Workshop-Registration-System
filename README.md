@@ -47,18 +47,19 @@ dependency and which library brought it.
 
 ## One-time setup: install the API jars into the local Maven repository
 
-The API jars (`model-2.0.jar`, `logic-2.0.jar`) and the tester
-(`workshop-tester-2.0.jar`) are not published on Maven Central, so they must be
-installed into the local repository (`~/.m2/repository`) once on every computer
-that builds the project.
+The API jars (`model-2.0.jar`, `logic-2.0.jar`) and the testers
+(`workshop-tester-2.0.jar`, `workshop-tester-3.0.jar`) are not published on Maven
+Central, so they must be installed into the local repository (`~/.m2/repository`)
+once on every computer that builds the project.
 
-1. Copy the three jars received with the exercise into a `lib/` folder in the
+1. Copy the four jars received with the exercises into a `lib/` folder in the
    root of the project (the folder is ignored by git):
 
    ```
    lib/model-2.0.jar
    lib/logic-2.0.jar
    lib/workshop-tester-2.0.jar
+   lib/workshop-tester-3.0.jar
    ```
 
 2. From the root of the project, run these exact commands:
@@ -67,6 +68,7 @@ that builds the project.
    mvn install:install-file "-Dfile=lib/model-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=model" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
    mvn install:install-file "-Dfile=lib/logic-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=logic" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
    mvn install:install-file "-Dfile=lib/workshop-tester-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=workshop-tester" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
+   mvn install:install-file "-Dfile=lib/workshop-tester-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=workshop-tester" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
    ```
 
 Notes on the commands:

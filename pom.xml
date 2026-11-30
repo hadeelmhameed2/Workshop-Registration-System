@@ -40,6 +40,10 @@
         <commons-csv.version>1.14.1</commons-csv.version>
         <!-- Transitive (from commons-csv), overridden: see dependencyManagement -->
         <commons-codec.version>1.23.0</commons-codec.version>
+        <!-- Spring Framework: one version for every spring-* artifact, through the BOM below -->
+        <spring.version>6.2.19</spring.version>
+        <!-- @PostConstruct / @PreDestroy: since Java 11 they are no longer part of the JDK -->
+        <jakarta.annotation-api.version>3.0.0</jakarta.annotation-api.version>
 
         <!-- Build plugins -->
         <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
@@ -60,6 +64,25 @@
     -->
     <dependencyManagement>
         <dependencies>
+            <!--
+                Spring Framework BOM: manages the version of every spring-* artifact, so all of
+                them stay aligned and modules list them without a version.
+            -->
+            <dependency>
+                <groupId>org.springframework</groupId>
+                <artifactId>spring-framework-bom</artifactId>
+                <version>${spring.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- @PostConstruct / @PreDestroy for the Spring bean lifecycle callbacks -->
+            <dependency>
+                <groupId>jakarta.annotation</groupId>
+                <artifactId>jakarta.annotation-api</artifactId>
+                <version>${jakarta.annotation-api.version}</version>
+            </dependency>
+
             <!-- API jars -->
             <dependency>
                 <groupId>patmal.workshops</groupId>

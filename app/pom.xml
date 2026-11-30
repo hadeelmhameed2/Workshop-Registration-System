@@ -41,6 +41,11 @@
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
         </dependency>
+        <!-- Main catches BeansException, Spring's start-up failure; version from the Spring BOM -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-beans</artifactId>
+        </dependency>
 
         <!--
             The tester is needed by the build (verify phase, see exec-maven-plugin below) but not by
@@ -94,7 +99,10 @@
                                         <!--
                                             All the libraries are under the Apache License 2.0 and each jar holds the
                                             same license text: the uber jar keeps one copy, META-INF/LICENSE of log4j-core
-                                            (see the two filters below). Their NOTICE files are merged by a transformer.
+                                            (see the filters below). Their NOTICE files are merged by a transformer.
+                                            The Spring jars hold META-INF/license.txt instead: six identical copies
+                                            (Apache 2.0 plus the licenses of the code Spring bundles), so it does not
+                                            matter which one is kept, and none may be left out.
                                         -->
                                         <exclude>META-INF/LICENSE.txt</exclude>
                                     </excludes>
@@ -107,6 +115,13 @@
                                 </filter>
                                 <filter>
                                     <artifact>org.apache.logging.log4j:log4j-api</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/LICENSE</exclude>
+                                    </excludes>
+                                </filter>
+                                <!-- Micrometer (brought by spring-context): Apache License 2.0 as well -->
+                                <filter>
+                                    <artifact>io.micrometer:*</artifact>
                                     <excludes>
                                         <exclude>META-INF/LICENSE</exclude>
                                     </excludes>
@@ -130,6 +145,29 @@
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ApacheNoticeResourceTransformer">
                                     <addHeader>false</addHeader>
                                 </transformer>
+                                <!--
+                                    Spring's XML namespace files: spring-aop, spring-beans and spring-context each
+                                    hold one, with different keys (one per namespace). Appended one after the
+                                    other, all the namespaces stay available.
+                                -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                                    <resource>META-INF/spring.handlers</resource>
+                                </transformer>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                                    <resource>META-INF/spring.schemas</resource>
+                                </transformer>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                                    <resource>META-INF/spring.tooling</resource>
+                                </transformer>
+                                <!--
+                                    Spring's AOT services: spring-aop, -beans, -context and -core use the SAME keys
+                                    (RuntimeHintsRegistrar, BeanFactoryInitializationAotProcessor, ...). Appended,
+                                    a key would appear several times and only its last value would be read, so
+                                    the values of each key are merged instead (comma-separated lists).
+                                -->
+                                <transformer implementation="org.springframework.boot.maven.PropertiesMergingResourceTransformer">
+                                    <resource>META-INF/spring/aot.factories</resource>
+                                </transformer>
                             </transformers>
                         </configuration>
                     </execution>
@@ -137,12 +175,15 @@
             </plugin>
 
             <!--
-                Bonus: runs the workshop tester in the verify phase, so a failing tester fails the build.
+                Runs the workshop tester (workshop-tester.version in the root pom) in the verify phase,
+                so a failing tester fails the build and nothing is installed.
+                The tester finds our system through the bridge: it loads the class
+                patmal.workshops.student.impl.WorkshopSystemFactory by name and calls its create(), which
+                starts a new Spring container for every system. The bridge (in logic-impl) and Spring
+                are on the test class path below.
                 The exec goal starts a separate JVM. The java goal would run the tester inside Maven's
-                own JVM, where it cannot work: the tester looks for the implementation on the
-                java.class.path of the JVM (there: Maven's launcher only), and it ends with
-                System.exit(), which would stop Maven itself (also on success, before the install
-                phase).
+                own JVM, where it cannot work: the tester ends with System.exit(), which would stop
+                Maven itself (also on success, before the install phase).
                 Skip it with -Dexec.skip
             -->
             <plugin>
@@ -158,7 +199,7 @@
                         <configuration>
                             <!-- The JDK that runs Maven (the API jars need Java 25), not whatever java is on the PATH -->
                             <executable>${java.home}/bin/java</executable>
-                            <!-- The test class path: this module, logic-impl, model-impl, the libraries and the tester -->
+                            <!-- The test class path: this module, logic-impl (with the bridge), model-impl, Spring, the libraries and the tester -->
                             <classpathScope>test</classpathScope>
                             <arguments>
                                 <!-- Only warnings from our logging: the tester's report stays readable -->

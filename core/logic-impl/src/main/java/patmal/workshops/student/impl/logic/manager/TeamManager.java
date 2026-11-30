@@ -101,11 +101,13 @@ public class TeamManager {
         }
     }
 
-    /** Logs wrong settings at ERROR level and returns the exception that reports them, for the caller to throw. */
+    /**
+     * Returns the exception that reports wrong settings, for the caller to throw. It is not logged
+     * here: whoever starts the container reports it (Main logs it, the bridge passes it on).
+     * The message does not name the file, because a setting can also come from a system property.
+     */
     private static IllegalStateException invalidSettings(String problem) {
-        String message = "Invalid settings in application.properties: " + problem;
-        LOGGER.error(message);
-        return new IllegalStateException(message);
+        return new IllegalStateException("Invalid settings: " + problem);
     }
 
     /**

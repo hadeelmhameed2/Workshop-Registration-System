@@ -7,7 +7,14 @@
     the application, for example to see only the warnings:
         java -Dworkshops.log.level=warn -jar workshop-cli.jar
 -->
-<Configuration status="WARN">
+<!--
+    shutdownHook="disable": Log4j does not stop itself when the JVM exits. The Spring containers
+    created through the bridge are closed by their own shutdown hooks at that moment, and the JVM
+    runs all the hooks at the same time: with Log4j's hook enabled, Log4j could already be stopped
+    when a @PreDestroy method logs, and the line would be lost. The Console appender writes every
+    line immediately, so nothing is lost by not stopping Log4j.
+-->
+<Configuration status="WARN" shutdownHook="disable">
     <Appenders>
         <Console name="Console" target="SYSTEM_OUT">
             <PatternLayout pattern="%d{HH:mm:ss.SSS} %-5level [%c{1}] %msg%n"/>
@@ -17,6 +24,13 @@
     <Loggers>
         <!-- Our code (patmal.workshops...): its events go up to the Console of the root logger -->
         <Logger name="patmal.workshops" level="${sys:workshops.log.level:-info}"/>
+
+        <!--
+            When the Spring container cannot start (for example wrong settings), Spring logs a WARN
+            line with the whole chain of wrapped exceptions. Main reports the failure itself, with
+            the clear message of the root cause, so this logger shows errors only.
+        -->
+        <Logger name="org.springframework.context.annotation.AnnotationConfigApplicationContext" level="error"/>
 
         <!-- Everything else (the libraries): warnings and errors only -->
         <Root level="warn">

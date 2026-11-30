@@ -1,5 +1,6 @@
 package patmal.workshops.student.impl.logic.repository;
 
+import jakarta.annotation.PreDestroy;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.stereotype.Repository;
@@ -44,6 +45,17 @@ public class InMemoryWorkshopRepository implements WorkshopRepository {
     /** Creates an empty store: no objects, and both id counters at 1. */
     public InMemoryWorkshopRepository() {
         LOGGER.info("Bean created: InMemoryWorkshopRepository");
+    }
+
+    /**
+     * Called by Spring when the container closes (at the end of the try-with-resources in Main, or
+     * by the shutdown hook that the bridge registers): logs what the system held at that moment.
+     * The data itself is in memory only, so it is gone with the container.
+     */
+    @PreDestroy
+    void logSummaryOnClose() {
+        LOGGER.info("Container closing: the system held {} students, {} teams and {} workshops",
+                students.size(), teams.size(), workshops.size());
     }
 
     // ---------------------------------------------------------------- instructors

@@ -2,6 +2,7 @@ package patmal.workshops.student.impl.app;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.BeansException;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Instructor;
@@ -45,6 +46,12 @@ public class Main {
         } catch (IllegalArgumentException | UncheckedIOException e) {
             // A wrong argument or a CSV file that is missing or rejected: no stack trace, a clear message
             LOGGER.error("workshop-cli failed: {}", e.getMessage());
+            System.exit(1);
+        } catch (BeansException e) {
+            // The Spring container could not start, for example because of wrong settings in
+            // application.properties. Spring wraps the real problem in several exceptions: the root
+            // cause holds the clear message.
+            LOGGER.error("workshop-cli failed to start: {}", e.getMostSpecificCause().getMessage());
             System.exit(1);
         }
     }

@@ -382,16 +382,15 @@ by not stopping Log4j.
     versions meant for newer Java.
   - It merges the `META-INF/services` files and the `NOTICE` files of the
     libraries.
-  - It merges Spring's `META-INF` files, which several Spring jars contain under
-    the same name. Without merging, only one copy would be kept:
-    - `META-INF/spring.handlers`, `spring.schemas` and `spring.tooling` have
-      different keys in each jar, so they are appended one after the other.
-    - `META-INF/spring/aot.factories` uses the same keys in several jars, and
-      appended copies would hide each other (only the last value of a key is
-      read). It is merged with `PropertiesMergingResourceTransformer`, which joins
-      the values of each key. The transformer comes from
-      `spring-boot-maven-plugin`, which is only a build-time dependency of the shade
-      plugin. Nothing of Spring Boot is packed into the jar.
+  - It merges Spring's `META-INF/spring.handlers`, `spring.schemas` and
+    `spring.tooling`. Several Spring jars contain these files, each with different
+    keys, so they are appended one after the other. Without merging, only one
+    copy would be kept.
+  - It leaves out `META-INF/spring/aot.factories`, which lists the services of
+    Spring AOT (ahead-of-time processing). The project does not use Spring AOT, and
+    the file is read only by Spring's AOT code generation, never by a plain
+    `AnnotationConfigApplicationContext`. The project uses Spring core only, not
+    Spring Boot.
   - It keeps a single copy of the license text, because every library is under
     the Apache License 2.0. It also leaves out the libraries' `module-info.class`
     files and signatures.

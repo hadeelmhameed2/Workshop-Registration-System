@@ -119,6 +119,18 @@
                                         <exclude>META-INF/LICENSE</exclude>
                                     </excludes>
                                 </filter>
+                                <!--
+                                    META-INF/spring/aot.factories lists Spring's AOT (ahead-of-time) services. It is
+                                    read only by AotServices, which only Spring's AOT code generation uses; a plain
+                                    AnnotationConfigApplicationContext never loads that class. We do not use Spring
+                                    AOT, so the file is left out instead of keeping one jar's copy of it at random.
+                                -->
+                                <filter>
+                                    <artifact>org.springframework:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/spring/aot.factories</exclude>
+                                    </excludes>
+                                </filter>
                                 <!-- Micrometer (brought by spring-context): Apache License 2.0 as well -->
                                 <filter>
                                     <artifact>io.micrometer:*</artifact>
@@ -158,15 +170,6 @@
                                 </transformer>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
                                     <resource>META-INF/spring.tooling</resource>
-                                </transformer>
-                                <!--
-                                    Spring's AOT services: spring-aop, -beans, -context and -core use the SAME keys
-                                    (RuntimeHintsRegistrar, BeanFactoryInitializationAotProcessor, ...). Appended,
-                                    a key would appear several times and only its last value would be read, so
-                                    the values of each key are merged instead (comma-separated lists).
-                                -->
-                                <transformer implementation="org.springframework.boot.maven.PropertiesMergingResourceTransformer">
-                                    <resource>META-INF/spring/aot.factories</resource>
                                 </transformer>
                             </transformers>
                         </configuration>

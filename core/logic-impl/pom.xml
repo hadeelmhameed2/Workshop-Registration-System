@@ -70,6 +70,16 @@
             <artifactId>spring-context</artifactId>
         </dependency>
 
+        <!--
+            @Autowired and @Value, used by the managers, are in spring-beans. It is declared
+            directly instead of relying on it coming transitively through spring-context
+            (version from the Spring BOM in the root pom).
+        -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-beans</artifactId>
+        </dependency>
+
         <!-- @PostConstruct / @PreDestroy on the Spring beans -->
         <dependency>
             <groupId>jakarta.annotation</groupId>

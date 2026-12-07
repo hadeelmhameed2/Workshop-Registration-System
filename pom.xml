@@ -214,6 +214,20 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-dependency-plugin</artifactId>
                     <version>${maven-dependency-plugin.version}</version>
+                    <!--
+                        dependency:analyze only reads the compiled bytecode, so it reports these two
+                        as "unused declared" although both are needed:
+                        - log4j-core (logic-impl, runtime): the log4j implementation. The code calls
+                          log4j-api only; log4j-core is found and used at run time.
+                        - workshop-tester (app, test): run by exec-maven-plugin in the verify phase,
+                          not referenced from any compiled class.
+                    -->
+                    <configuration>
+                        <ignoredUnusedDeclaredDependencies>
+                            <ignoredUnusedDeclaredDependency>org.apache.logging.log4j:log4j-core</ignoredUnusedDeclaredDependency>
+                            <ignoredUnusedDeclaredDependency>patmal.workshops:workshop-tester</ignoredUnusedDeclaredDependency>
+                        </ignoredUnusedDeclaredDependencies>
+                    </configuration>
                 </plugin>
 
                 <!-- Used by app: builds the uber jar workshop-cli.jar -->
